@@ -8,12 +8,14 @@
 
 ### Changed
 - Environment variable values (from `env:`, `-e`, `env-from-host`, kits and asylum itself) reach `docker run` through an env file on stdin instead of `-e NAME=value` where the env file format allows it, so they no longer appear in the process list or in process logs. `env-from-host` values that do not fit abort the start instead.
+- `asylum shell --admin` opens a prompt directly instead of zsh's new-user setup menu.
 
 ### Fixed
 - The host terminal no longer keeps mouse tracking or the alternate screen on after a container is stopped under a running TUI.
 - `asylum config` works before `~/.asylum/config.yaml` exists; it writes the defaults first.
 - `--debug` and conflicting-argument errors no longer print environment variable values; they show `NAME=***`.
 - Seeding an agent config directory that is a symlink (e.g. `~/.claude` managed by a dotfiles tool) copied nothing, so the container started without the host config.
+- Sessions and onboarding no longer create world-writable files when the container runtime starts exec sessions with umask 0000, which also showed up as oh-my-zsh's "Insecure completion-dependent directories detected" warning.
 
 ## 0.8.1 — 2026-09-29
 

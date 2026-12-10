@@ -167,24 +167,25 @@ type pendingWorkload struct {
 }
 
 func execInContainer(opts Opts, w Workload) error {
+	cmd := exec.Command("docker", execArgs(opts, w)...)
+	cmd.Stdin = os.Stdin
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	return cmd.Run()
+}
+
+func execArgs(opts Opts, w Workload) []string {
 	args := []string{"exec"}
 	if term.IsTerminal() {
 		args = append(args, "-it")
 	}
 	args = append(args, "-w", w.Dir, opts.ContainerName)
+	script := strings.Join(term.ShellQuoteArgs(w.Command), " ")
 	if opts.ContainerPath != "" {
-		// Run through bash so PATH is applied before command lookup
-		quoted := term.ShellQuoteArgs(w.Command)
-		script := "export PATH=" + term.ShellQuote(opts.ContainerPath) + "; " + strings.Join(quoted, " ")
-		args = append(args, "bash", "-c", script)
-	} else {
-		args = append(args, w.Command...)
+		// Set in the script so PATH is applied before command lookup
+		script = "export PATH=" + term.ShellQuote(opts.ContainerPath) + "; " + script
 	}
-
-	cmd := exec.Command("docker", args...)
-	cmd.Stdin = os.Stdin
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	return cmd.Run()
+	// zsh rather than bash, so ~/.zshenv applies the session umask
+	return append(args, "zsh", "-c", script)
 }
 
