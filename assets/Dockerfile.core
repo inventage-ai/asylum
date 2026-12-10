@@ -66,12 +66,17 @@ RUN groupadd -g ${GROUP_ID} ${USERNAME} || true && \
     echo "${USERNAME} ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/${USERNAME} && \
     chmod 0440 /etc/sudoers.d/${USERNAME}
 
+# Some container runtimes start exec sessions with umask 0000
+RUN echo 'if [[ $(umask) == 000 ]]; then umask 022; fi' | tee /root/.zshenv ${USER_HOME}/.zshenv >/dev/null && \
+    chown ${USER_ID}:${GROUP_ID} ${USER_HOME}/.zshenv
+
 # Switch to user for tool installations
 USER ${USERNAME}
 WORKDIR ${USER_HOME}
 
-# Install uv (Python package manager)
-RUN curl -LsSf https://astral.sh/uv/install.sh | sh && \
+# Install uv (Python package manager). PATH is set here rather than by the
+# installer, which would otherwise write into ~/.zshenv
+RUN curl -LsSf https://astral.sh/uv/install.sh | UV_NO_MODIFY_PATH=1 sh && \
     echo 'export PATH="$HOME/.local/share/fnm:$HOME/.local/bin:$PATH"' >> ~/.bashrc && \
     echo 'export PATH="$HOME/.local/share/fnm:$HOME/.local/bin:$PATH"' >> ~/.zshrc
 

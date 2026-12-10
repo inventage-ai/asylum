@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/inventage-ai/asylum/internal/term"
@@ -167,5 +168,32 @@ func TestPendingDetection(t *testing.T) {
 	newHash := hashInputs(w.HashInputs)
 	if state2["test"]["app"] == newHash {
 		t.Error("should be pending after lockfile change")
+	}
+}
+
+func TestExecArgs(t *testing.T) {
+	w := Workload{Command: []string{"npm", "ci"}, Dir: "/proj/web"}
+	tests := []struct {
+		name string
+		path string
+		want []string
+	}{
+		{
+			name: "known container PATH",
+			path: "/usr/bin:/bin",
+			want: []string{"exec", "-it", "-w", "/proj/web", "asylum-x", "zsh", "-c", "export PATH='/usr/bin:/bin'; 'npm' 'ci'"},
+		},
+		{
+			name: "unknown container PATH",
+			want: []string{"exec", "-it", "-w", "/proj/web", "asylum-x", "zsh", "-c", "'npm' 'ci'"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := execArgs(Opts{ContainerName: "asylum-x", ContainerPath: tt.path}, w)
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("execArgs() = %q, want %q", got, tt.want)
+			}
+		})
 	}
 }
