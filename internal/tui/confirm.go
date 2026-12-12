@@ -11,7 +11,7 @@ import (
 // Confirm shows a yes/no prompt and returns the user's choice.
 // Returns defaultYes without prompting if stdin is not a TTY.
 func Confirm(title string, defaultYes bool) (bool, error) {
-	if !term.IsTerminal() {
+	if !term.IsInteractive() {
 		return defaultYes, nil
 	}
 

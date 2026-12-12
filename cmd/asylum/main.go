@@ -107,7 +107,7 @@ func main() {
 				}
 				return names
 			}
-			if _, err := config.SyncNewKits(asylumDir, term.IsTerminal(), promptFn); err != nil {
+			if _, err := config.SyncNewKits(asylumDir, term.IsInteractive(), promptFn); err != nil {
 				log.Error("kit sync: %v", err)
 			}
 		}
@@ -1083,7 +1083,7 @@ func runCleanupProject() {
 }
 
 func runCleanupAll() {
-	if !term.IsTerminal() {
+	if !term.IsInteractive() {
 		log.Error("cleanup --all requires a terminal for confirmation")
 		return
 	}

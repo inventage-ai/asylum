@@ -13,7 +13,7 @@ import (
 )
 
 func runConfig() {
-	if !term.IsTerminal() {
+	if !term.IsInteractive() {
 		die("asylum config requires a terminal")
 	}
 

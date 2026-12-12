@@ -43,7 +43,7 @@ type Outcome struct {
 func Run(in WizardInput) (Outcome, error) {
 	var out Outcome
 
-	if !term.IsTerminal() {
+	if !term.IsInteractive() {
 		if in.IsFirstRun {
 			if err := writeDefaults(in.Home); err != nil {
 				return out, err

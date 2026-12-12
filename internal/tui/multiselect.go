@@ -12,7 +12,7 @@ import (
 // MultiSelect shows a multi-choice prompt and returns selected indices.
 // Returns defaultSelected without prompting if stdin is not a TTY.
 func MultiSelect(title string, options []Option, defaultSelected []int) ([]int, error) {
-	if !term.IsTerminal() {
+	if !term.IsInteractive() {
 		return defaultSelected, nil
 	}
 

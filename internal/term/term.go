@@ -9,6 +9,13 @@ import (
 // IsTerminal reports whether stdin is connected to a terminal.
 func IsTerminal() bool { return IsTTY(os.Stdin) }
 
+// IsInteractive reports whether asylum is talking to a person: stdin and stdout
+// must both be terminals. When stdout is redirected to a file, prompts would
+// land in the file and nobody could answer them, and Docker would format the
+// session for a terminal (\r\n, control sequences) — so `-it` and prompts are
+// both gated on this (issue #58).
+func IsInteractive() bool { return IsTTY(os.Stdin) && IsTTY(os.Stdout) }
+
 // IsTTY reports whether f is a terminal.
 func IsTTY(f *os.File) bool {
 	fi, err := f.Stat()

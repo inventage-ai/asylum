@@ -442,6 +442,8 @@ func TestCoreEnvVars(t *testing.T) {
 }
 
 func TestExecArgsAllModes(t *testing.T) {
+	asTerminal(t)
+
 	projectDir := t.TempDir()
 
 	tests := []struct {
@@ -527,6 +529,8 @@ func TestExecArgsAllModes(t *testing.T) {
 }
 
 func TestExecArgsAgentExtraArgs(t *testing.T) {
+	asTerminal(t)
+
 	dir := t.TempDir()
 	opts := ExecOpts{
 		ContainerName: "test",
@@ -1987,6 +1991,8 @@ func TestCoreVolumesCompanionDoesNotAffectAgentsMount(t *testing.T) {
 }
 
 func TestExecArgsSessionEnv(t *testing.T) {
+	asTerminal(t)
+
 	projectDir := t.TempDir()
 	env := map[string]string{"ASYLUM_SESSION": "sealed-blob", "ASYLUM_OTHER": "2"}
 
@@ -2272,4 +2278,27 @@ func TestSplitEnvArgs(t *testing.T) {
 	if len(rest) != 1+len(inline) {
 		t.Errorf("rest has %d args, want the port plus %d inline env values", len(rest), len(inline))
 	}
+}
+
+// asTerminal makes stdin and stdout character devices for the duration of the
+// test. ExecArgs asks Docker for a TTY only when both are terminals (issue #58),
+// so a test that wants the interactive path needs both, not just stdin.
+func asTerminal(t *testing.T) {
+	t.Helper()
+	in, err := os.Open(os.DevNull)
+	if err != nil {
+		t.Fatalf("open %s: %v", os.DevNull, err)
+	}
+	out, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
+	if err != nil {
+		in.Close()
+		t.Fatalf("open %s for writing: %v", os.DevNull, err)
+	}
+	oldIn, oldOut := os.Stdin, os.Stdout
+	os.Stdin, os.Stdout = in, out
+	t.Cleanup(func() {
+		os.Stdin, os.Stdout = oldIn, oldOut
+		in.Close()
+		out.Close()
+	})
 }

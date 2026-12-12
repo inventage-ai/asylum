@@ -119,7 +119,7 @@ type stubTask struct {
 	workloads []Workload
 }
 
-func (s stubTask) Name() string                    { return s.name }
+func (s stubTask) Name() string                        { return s.name }
 func (s stubTask) Detect(projectDir string) []Workload { return s.workloads }
 
 func TestPendingDetection(t *testing.T) {
@@ -172,6 +172,8 @@ func TestPendingDetection(t *testing.T) {
 }
 
 func TestExecArgs(t *testing.T) {
+	asTerminal(t)
+
 	w := Workload{Command: []string{"npm", "ci"}, Dir: "/proj/web"}
 	tests := []struct {
 		name string
@@ -196,4 +198,26 @@ func TestExecArgs(t *testing.T) {
 			}
 		})
 	}
+}
+
+// asTerminal makes stdin and stdout character devices for the duration of the
+// test: execArgs asks Docker for a TTY only when both are terminals (#58).
+func asTerminal(t *testing.T) {
+	t.Helper()
+	in, err := os.Open(os.DevNull)
+	if err != nil {
+		t.Fatalf("open %s: %v", os.DevNull, err)
+	}
+	out, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
+	if err != nil {
+		in.Close()
+		t.Fatalf("open %s for writing: %v", os.DevNull, err)
+	}
+	oldIn, oldOut := os.Stdin, os.Stdout
+	os.Stdin, os.Stdout = in, out
+	t.Cleanup(func() {
+		os.Stdin, os.Stdout = oldIn, oldOut
+		in.Close()
+		out.Close()
+	})
 }

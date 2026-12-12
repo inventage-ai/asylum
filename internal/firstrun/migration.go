@@ -74,7 +74,7 @@ func MaybeShowResumeMigrationPrompt(
 		return ResumePromptSkipped, true
 	}
 
-	if !agentMode || !term.IsTerminal() {
+	if !agentMode || !term.IsInteractive() {
 		// Suppress without marking — the next interactive agent run should
 		// still surface the dialog.
 		return ResumePromptSkipped, false

@@ -32,7 +32,7 @@ type TabResult struct {
 func RunTabs(tabs []Tab) ([]TabResult, error) {
 	results := make([]TabResult, len(tabs))
 
-	if !term.IsTerminal() {
+	if !term.IsInteractive() {
 		for i, t := range tabs {
 			results[i].Completed = true
 			if t.Kind == StepSelect {

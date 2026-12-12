@@ -40,7 +40,7 @@ type StepResult struct {
 func Wizard(steps []WizardStep) ([]StepResult, error) {
 	results := make([]StepResult, len(steps))
 
-	if !term.IsTerminal() {
+	if !term.IsInteractive() {
 		for i, s := range steps {
 			results[i].Completed = true
 			if s.Kind == StepSelect {

@@ -895,7 +895,7 @@ type ExecOpts struct {
 
 func ExecArgs(opts ExecOpts) []string {
 	args := []string{"exec"}
-	if term.IsTerminal() {
+	if term.IsInteractive() {
 		args = append(args, "-it")
 	} else {
 		args = append(args, "-i")

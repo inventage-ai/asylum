@@ -16,7 +16,7 @@ var ErrCancelled = errors.New("cancelled")
 // Select shows a single-choice prompt and returns the selected index.
 // Returns defaultIdx without prompting if stdin is not a TTY.
 func Select(title string, options []Option, defaultIdx int) (int, error) {
-	if !term.IsTerminal() {
+	if !term.IsInteractive() {
 		return defaultIdx, nil
 	}
 

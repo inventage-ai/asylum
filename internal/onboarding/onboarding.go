@@ -133,7 +133,7 @@ func Run(opts Opts) {
 	for _, p := range pending {
 		fmt.Printf("  - %s (%s)\n", p.workload.Label, strings.Join(p.workload.Command, " "))
 	}
-	if !term.IsTerminal() {
+	if !term.IsInteractive() {
 		log.Warn("skipping onboarding (not a terminal)")
 		return
 	}
@@ -176,7 +176,7 @@ func execInContainer(opts Opts, w Workload) error {
 
 func execArgs(opts Opts, w Workload) []string {
 	args := []string{"exec"}
-	if term.IsTerminal() {
+	if term.IsInteractive() {
 		args = append(args, "-it")
 	}
 	args = append(args, "-w", w.Dir, opts.ContainerName)
