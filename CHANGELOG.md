@@ -11,6 +11,7 @@
 - `asylum shell --admin` opens a prompt directly instead of zsh's new-user setup menu.
 
 ### Fixed
+- Syncing optional kits keeps every line of their example settings commented out, so an existing Node kit configuration still loads.
 - The host terminal no longer keeps mouse tracking or the alternate screen on after a container is stopped under a running TUI.
 - `asylum config` works before `~/.asylum/config.yaml` exists; it writes the defaults first.
 - `--debug` and conflicting-argument errors no longer print environment variable values; they show `NAME=***`.

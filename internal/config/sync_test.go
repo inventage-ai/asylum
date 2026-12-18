@@ -128,6 +128,74 @@ func TestSyncKitCommentToConfig(t *testing.T) {
 	}
 }
 
+func TestSyncKitCommentToConfig_MultilineExample(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte("kits:\n  node:\n    packages: [tsx]\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for _, comment := range []string{"apt:\n  packages:\n    - ffmpeg", "java:\n  default-version: 21"} {
+		if err := SyncKitCommentToConfig(path, comment); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg, err := LoadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if node := cfg.Kits["node"]; len(cfg.Kits) != 1 || node == nil || !slices.Equal(node.Packages, []string{"tsx"}) {
+		t.Fatalf("sync changed the active kits: %#v", cfg.Kits)
+	}
+	if err := RemoveKitComment(path, "apt"); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	if strings.Contains(text, "ffmpeg") || !strings.Contains(text, "# java:") || !strings.Contains(text, "#   default-version: 21") {
+		t.Fatalf("removing apt did not preserve the next example:\n%s", text)
+	}
+}
+
+func TestSyncKitCommentToConfig_RegisteredKits(t *testing.T) {
+	for _, name := range kit.All() {
+		comment := kit.Get(name).ConfigComment
+		if comment == "" {
+			continue
+		}
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.yaml")
+			if err := os.WriteFile(path, []byte("kits:\n  docker: {}\n"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			if err := SyncKitCommentToConfig(path, comment); err != nil {
+				t.Fatal(err)
+			}
+			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(string(data), "# #") {
+				t.Errorf("example is commented twice:\n%s", data)
+			}
+			if _, err := LoadFile(path); err != nil {
+				t.Fatalf("config does not load: %v\n%s", err, data)
+			}
+			if err := RemoveKitComment(path, name); err != nil {
+				t.Fatal(err)
+			}
+			data, err = os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.TrimSpace(string(data)) != "kits:\n  docker: {}" {
+				t.Errorf("enabling the kit leaves part of its example behind:\n%s", data)
+			}
+		})
+	}
+}
+
 func TestSyncKitCommentToConfig_BlankLineBetweenComments(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.yaml")

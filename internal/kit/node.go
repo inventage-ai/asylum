@@ -26,7 +26,7 @@ func init() {
 			ScalarNode("onboarding", ""),
 			BoolNode(false),
 		}),
-		ConfigComment: "versions:\n#   - 24\n# packages:          # npm packages installed globally\n#   - turbo",
+		ConfigComment: "node:\n  versions:\n    - 24\n  packages:           # npm packages installed globally\n    - turbo",
 		DockerSnippet: `# Install Node.js global packages
 RUN bash -c 'export PATH="$HOME/.local/share/fnm:$PATH" && eval "$(fnm env)" && \
     npm install -g \

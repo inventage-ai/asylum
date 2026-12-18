@@ -15,7 +15,7 @@ func init() {
   #     - go
 `,
 		ConfigNodes:   configNodes("cx", "Semantic code navigation", nil),
-		ConfigComment: "packages:        # tree-sitter language grammars\n    #   - python\n    #   - typescript\n    #   - go",
+		ConfigComment: "cx:                   # Semantic code navigation\n  packages:           # tree-sitter language grammars\n    - python\n    - typescript\n    - go",
 		DockerSnippet: `# Install cx
 RUN curl -sL https://raw.githubusercontent.com/ind-igo/cx/master/install.sh | sh
 RUN mkdir -p /tmp/asylum-kit-rules && cx skill > /tmp/asylum-kit-rules/cx.md || true
