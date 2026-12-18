@@ -160,7 +160,10 @@ func RemoveKitComment(path string, kitName string) error {
 			continue
 		}
 		indent := len(line) - len(strings.TrimLeft(line, " "))
-		if !strings.HasPrefix(trimmed, "#") || indent <= entryIndent {
+		// Generated examples keep the YAML indentation after the comment
+		// marker. Hand-written examples can indent the marker itself.
+		nested := indent > entryIndent || (indent == entryIndent && strings.HasPrefix(trimmed, "#   "))
+		if !strings.HasPrefix(trimmed, "#") || !nested {
 			break
 		}
 		endIdx++
@@ -177,7 +180,6 @@ func RemoveKitComment(path string, kitName string) error {
 
 	return os.WriteFile(path, []byte(strings.Join(result, "\n")), 0644)
 }
-
 
 // SyncKitCommentToConfig appends a commented-out kit entry to the end of
 // the kits block, preserving file formatting via goccy/go-yaml's AST.
@@ -205,17 +207,22 @@ func SyncKitCommentToConfig(path string, comment string) error {
 	const blankSentinel = "<BLANK>"
 	last := kitsMapping.Values[len(kitsMapping.Values)-1]
 	blank := &goyaml.CommentNode{BaseNode: &goyaml.BaseNode{}, Token: goyamltoken.New(blankSentinel, "", &goyamltoken.Position{Column: 3})}
-	tok := goyamltoken.New(" "+comment, "", &goyamltoken.Position{Column: 3})
-	cn := &goyaml.CommentNode{BaseNode: &goyaml.BaseNode{}, Token: tok}
 
-	if last.FootComment != nil {
-		last.FootComment.Comments = append(last.FootComment.Comments, blank, cn)
-	} else {
-		last.FootComment = &goyaml.CommentGroupNode{
-			BaseNode: &goyaml.BaseNode{},
-			Comments: []*goyaml.CommentNode{blank, cn},
-		}
+	if last.FootComment == nil {
+		last.FootComment = &goyaml.CommentGroupNode{BaseNode: &goyaml.BaseNode{}}
 	}
+	comments := append(last.FootComment.Comments, blank)
+	// The YAML emitter prefixes each comment token with one '#'. Embedded
+	// newlines in a single token would turn the remaining example into config.
+	for _, line := range strings.Split(comment, "\n") {
+		if line == "" {
+			comments = append(comments, blank)
+			continue
+		}
+		tok := goyamltoken.New(" "+line, "", &goyamltoken.Position{Column: 3})
+		comments = append(comments, &goyaml.CommentNode{BaseNode: &goyaml.BaseNode{}, Token: tok})
+	}
+	last.FootComment.Comments = comments
 
 	out := regexp.MustCompile(`(?m)^\s*#`+blankSentinel+`$`).ReplaceAllString(f.String(), "")
 	return os.WriteFile(path, []byte(out), 0644)
