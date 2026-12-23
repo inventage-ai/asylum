@@ -28,7 +28,8 @@ Asylum uses layered YAML configuration. Each layer overrides the previous:
 ### Merge Rules
 
 - **Kits**: merged per-key (a project kit entry deep-merges with the global one: `packages`/`build`/`schemes` accumulate across layers, other options are last-wins). The `--kits` CLI flag is the exception: it replaces the kit map entirely.
-- **Ports, Volumes**: concatenated (all layers contribute)
+- **Ports**: concatenated (all layers contribute)
+- **Volumes**: concatenated, but a volume replaces volumes from earlier layers (including CLI `-v` over config) that mount the same container path; a global volume at the project directory is ignored, so the project stays read-write
 - **Env vars**: merged (later layers override specific keys)
 - **Agent, Java version**: last-wins
 

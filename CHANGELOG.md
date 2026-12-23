@@ -9,6 +9,7 @@
 ### Changed
 - Environment variable values (from `env:`, `-e`, `env-from-host`, kits and asylum itself) reach `docker run` through an env file on stdin instead of `-e NAME=value` where the env file format allows it, so they no longer appear in the process list or in process logs. `env-from-host` values that do not fit abort the start instead.
 - `asylum shell --admin` opens a prompt directly instead of zsh's new-user setup menu.
+- A volume in `.asylum`, `.asylum.local` or `-v` replaces a volume from an earlier layer that mounts the same container path, instead of aborting with a conflict.
 
 ### Fixed
 - Syncing optional kits keeps every line of their example settings commented out, so an existing Node kit configuration still loads.
@@ -17,6 +18,7 @@
 - `--debug` and conflicting-argument errors no longer print environment variable values; they show `NAME=***`.
 - Seeding an agent config directory that is a symlink (e.g. `~/.claude` managed by a dotfiles tool) copied nothing, so the container started without the host config.
 - Sessions and onboarding no longer create world-writable files when the container runtime starts exec sessions with umask 0000, which also showed up as oh-my-zsh's "Insecure completion-dependent directories detected" warning.
+- A read-only volume in `~/.asylum/config.yaml` no longer makes the project read-only when that path is opened as the project.
 
 ## 0.8.1 — 2026-09-29
 

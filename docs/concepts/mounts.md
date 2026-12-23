@@ -57,6 +57,8 @@ asylum -v ~/data:/data:ro
 
 Tilde (`~`) is expanded. Supported options: `ro`, `rw`, `z`, `Z`, `shared`, `cached`, `delegated`, and others.
 
+When two layers mount the same container path, the more specific one wins: `.asylum` over `~/.asylum/config.yaml`, `.asylum.local` over `.asylum`, and `-v` over all config files. The project directory counts as part of the project. For example, `~/repo:ro` in `~/.asylum/config.yaml` gives every project read access to `~/repo`, but when you run Asylum in `~/repo` itself, the project is still mounted read-write. To mount the project read-only on purpose, list it in `.asylum.local`.
+
 ## Host IP Access
 
 The host machine is accessible from inside the container via `host.docker.internal`.

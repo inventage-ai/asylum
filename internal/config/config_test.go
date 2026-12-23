@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -598,6 +599,32 @@ func TestParseVolume(t *testing.T) {
 	}
 }
 
+func TestWithoutShadowed(t *testing.T) {
+	tests := []struct {
+		name    string
+		base    []string
+		overlay []string
+		want    []string
+	}{
+		{"exact match", []string{"/data:ro", "/other"}, []string{"/data"}, []string{"/other"}},
+		{"same container path, different host", []string{"/a:/data"}, []string{"/b:/data:ro"}, nil},
+		{"tilde vs absolute", []string{"~/data:ro"}, []string{"/home/user/data"}, nil},
+		{"trailing slash", []string{"/data:ro"}, []string{"/data/"}, nil},
+		{"nested path kept", []string{"/data:ro"}, []string{"/data/sub"}, []string{"/data:ro"}},
+		{"unparsable base kept", []string{"/data:/data:bogus"}, []string{"/data"}, []string{"/data:/data:bogus"}},
+		{"unparsable overlay shadows nothing", []string{"/data"}, []string{":/data"}, []string{"/data"}},
+		{"empty overlay", []string{"/data"}, nil, []string{"/data"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := withoutShadowed(tt.base, tt.overlay, "/home/user")
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("withoutShadowed(%q, %q) = %q, want %q", tt.base, tt.overlay, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestLoad(t *testing.T) {
 	dir := t.TempDir()
 	homeDir := t.TempDir()
@@ -628,6 +655,56 @@ ports:
 	}
 	if !found {
 		t.Errorf("ports %v missing 8080", cfg.Ports)
+	}
+}
+
+func TestLoadVolumePrecedence(t *testing.T) {
+	tests := []struct {
+		name                string
+		project             string // project dir name under home
+		global, proj, local []string
+		cli                 []string
+		want                []string
+	}{
+		{name: "global mount of the project is dropped", project: "repo", global: []string{"~/repo:ro"}, want: nil},
+		{name: "global mount kept for other projects", project: "other", global: []string{"~/repo:ro"}, want: []string{"~/repo:ro"}},
+		{name: "project replaces global", project: "repo", global: []string{"/data:ro"}, proj: []string{"/data"}, want: []string{"/data"}},
+		{name: "local replaces project", project: "repo", proj: []string{"/src:/data"}, local: []string{"/other:/data:ro"}, want: []string{"/other:/data:ro"}},
+		{name: "CLI replaces config", project: "repo", global: []string{"/data"}, cli: []string{"/data:ro"}, want: []string{"/data:ro"}},
+		{name: "local mount of the project is kept", project: "repo", local: []string{"~/repo:ro"}, want: []string{"~/repo:ro"}},
+		{name: "CLI mount of the project is kept", project: "repo", global: []string{"~/repo"}, cli: []string{"~/repo:ro"}, want: []string{"~/repo:ro"}},
+		{name: "nested path kept", project: "repo", global: []string{"/data:ro"}, proj: []string{"/data/sub"}, want: []string{"/data:ro", "/data/sub"}},
+		{name: "same-layer duplicates kept", project: "repo", proj: []string{"/a:/data", "/b:/data"}, want: []string{"/a:/data", "/b:/data"}},
+	}
+	writeVolumes := func(t *testing.T, path string, vols []string) {
+		t.Helper()
+		content := "version: \"0.2\"\nvolumes:\n"
+		for _, v := range vols {
+			content += "  - \"" + v + "\"\n"
+		}
+		if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			projectDir := filepath.Join(home, tt.project)
+			os.MkdirAll(projectDir, 0755)
+			os.MkdirAll(filepath.Join(home, ".asylum"), 0755)
+			writeVolumes(t, filepath.Join(home, ".asylum", "config.yaml"), tt.global)
+			writeVolumes(t, filepath.Join(projectDir, ".asylum"), tt.proj)
+			writeVolumes(t, filepath.Join(projectDir, ".asylum.local"), tt.local)
+
+			cfg, err := Load(projectDir, CLIFlags{Volumes: tt.cli}, "")
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			if !slices.Equal(cfg.Volumes, tt.want) {
+				t.Errorf("volumes = %q, want %q", cfg.Volumes, tt.want)
+			}
+		})
 	}
 }
 
