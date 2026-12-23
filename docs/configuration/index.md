@@ -135,5 +135,6 @@ When multiple config files define the same field:
 | Type | Behavior |
 |------|----------|
 | **Scalars** (agent, release-channel, version-check-interval) | Last value wins |
-| **Lists** (ports, volumes) | Concatenated across layers |
+| **Lists** (ports) | Concatenated across layers |
+| **Volumes** | Concatenated across layers, but a volume replaces volumes from earlier layers that mount the same container path (CLI `-v` counts as the last layer). A volume in `~/.asylum/config.yaml` at the project directory is ignored, so the project stays read-write. |
 | **Maps** (env, env-from-host, kits, agents) | Merged per key, last value wins |

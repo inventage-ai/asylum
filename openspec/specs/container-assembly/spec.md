@@ -37,8 +37,12 @@ The container SHALL include all common mounts: project dir at real path, gitconf
 - **THEN** cache directories are mounted as named Docker volumes via `--mount` RunArgs with source `core`
 
 #### Scenario: User volume conflicts with core mount
-- **WHEN** a user-configured volume mounts to the same container path as a core mount
+- **WHEN** a user-configured volume that remains after config loading mounts to the same container path as a core mount
 - **THEN** the user volume (priority 2) SHALL override the core mount (priority 0)
+
+#### Scenario: Global volume at the project directory
+- **WHEN** global config mounts the project directory read-only (e.g. `~/repo:ro` while `~/repo` is the project)
+- **THEN** the project directory SHALL be mounted read-write by the core project mount, since config loading drops that global volume
 
 #### Scenario: No run or -d in RunArgs
 - **WHEN** `RunArgs()` is called

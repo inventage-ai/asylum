@@ -1131,6 +1131,56 @@ func TestMavenCredentialsEndToEnd(t *testing.T) {
 	}
 }
 
+func TestRunArgsProjectBeatsGlobalVolumes(t *testing.T) {
+	tests := []struct {
+		name     string
+		local    string // .asylum.local content
+		wantOpts string // options of the resolved project-directory mount
+		wantSrc  string
+		wantPrio int
+	}{
+		{"global read-only mount of the project is ignored", "", "z", "core", kit.PriorityCore},
+		{"local read-only mount of the project wins", "volumes:\n  - \"~/repo:ro\"\n", "ro", "user config (volumes)", kit.PriorityConfig},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			projectDir := filepath.Join(home, "repo")
+			os.MkdirAll(projectDir, 0755)
+			os.MkdirAll(filepath.Join(home, ".asylum"), 0755)
+			os.WriteFile(filepath.Join(home, ".asylum", "config.yaml"), []byte("version: \"0.2\"\nvolumes:\n  - \"~/repo:ro\"\n  - \"/data:ro\"\n"), 0644)
+			os.WriteFile(filepath.Join(projectDir, ".asylum"), []byte("volumes:\n  - \"/data\"\n"), 0644)
+			if tt.local != "" {
+				os.WriteFile(filepath.Join(projectDir, ".asylum.local"), []byte(tt.local), 0644)
+			}
+
+			cfg, err := config.Load(projectDir, config.CLIFlags{}, "")
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			_, _, resolved, _, err := RunArgs(RunOpts{
+				Config:     cfg,
+				Agent:      stubAgent{},
+				ImageTag:   "asylum:test",
+				ProjectDir: projectDir,
+				Version:    "1.0.0",
+			})
+			if err != nil {
+				t.Fatalf("RunArgs: %v", err)
+			}
+			for _, want := range []kit.RunArg{
+				{Flag: "-v", Value: projectDir + ":" + projectDir + ":" + tt.wantOpts, Source: tt.wantSrc, Priority: tt.wantPrio},
+				{Flag: "-v", Value: "/data:/data", Source: "user config (volumes)", Priority: kit.PriorityConfig},
+			} {
+				if !slices.Contains(resolved, want) {
+					t.Errorf("missing %+v in resolved args %v", want, resolved)
+				}
+			}
+		})
+	}
+}
+
 func TestCoreVolumesNodeModulesShadowed(t *testing.T) {
 	home := t.TempDir()
 	projectDir := t.TempDir()

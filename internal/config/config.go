@@ -357,6 +357,10 @@ func Load(projectDir string, flags CLIFlags, kitSnippets string) (Config, error)
 	} else {
 		cfg = Merge(cfg, layer)
 	}
+	// The project directory belongs to the project layer, so a global volume at
+	// its path (e.g. a read-only mount of a repo other projects read) must not
+	// override the read-write project mount when that repo is the project.
+	cfg.Volumes = withoutShadowed(cfg.Volumes, []string{projectDir}, home)
 
 	// Apply .tool-versions after global config but before project config,
 	// so project-local .asylum can override it.
@@ -403,9 +407,11 @@ func Load(projectDir string, flags CLIFlags, kitSnippets string) (Config, error)
 				}
 			}
 		}
+		cfg.Volumes = withoutShadowed(cfg.Volumes, loaded.Volumes, home)
 		cfg = Merge(cfg, loaded)
 	}
 
+	cfg.Volumes = withoutShadowed(cfg.Volumes, flags.Volumes, home)
 	cfg = applyFlags(cfg, flags)
 	return cfg, nil
 }
@@ -691,6 +697,23 @@ func ParseVolume(raw string, homeDir string) (Volume, error) {
 		}
 		return Volume{Host: ExpandTilde(parts[0], homeDir), Container: ExpandTilde(parts[1], homeDir), Options: strings.Join(parts[2:], ":")}, nil
 	}
+}
+
+// withoutShadowed returns base minus the volumes whose container path a volume
+// in overlay also mounts, so a more specific config layer replaces a less
+// specific one instead of conflicting with it. Unparsable entries are kept and
+// shadow nothing; container assembly reports them.
+func withoutShadowed(base, overlay []string, home string) []string {
+	targets := map[string]bool{}
+	for _, v := range overlay {
+		if vol, err := ParseVolume(v, home); err == nil {
+			targets[filepath.Clean(vol.Container)] = true
+		}
+	}
+	return slices.DeleteFunc(slices.Clone(base), func(v string) bool {
+		vol, err := ParseVolume(v, home)
+		return err == nil && targets[filepath.Clean(vol.Container)]
+	})
 }
 
 // ConfigHash computes a deterministic hash of the config for detecting drift
